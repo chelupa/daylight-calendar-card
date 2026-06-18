@@ -1462,6 +1462,7 @@ class SkylightCalendarCard extends HTMLElement {
       { key: 'rolling_days_agenda', defaultValue: ({ rawConfig }) => rawConfig.rolling_days_agenda ?? null, normalize: ({ rawConfig }) => rawConfig.rolling_days_agenda ?? null },
       { key: 'rolling_weeks', defaultValue: ({ rawConfig }) => rawConfig.rolling_weeks || null },
       { key: 'show_week_numbers_month', defaultValue: ({ rawConfig }) => rawConfig.show_week_numbers_month || false },
+      { key: 'month_multiday_event_bars', defaultValue: ({ rawConfig }) => rawConfig.month_multiday_event_bars || false },
       { key: 'show_all_events_month', defaultValue: ({ rawConfig }) => rawConfig.show_all_events_month || false },
       { key: 'show_all_details_month', defaultValue: ({ rawConfig }) => rawConfig.show_all_details_month || false },
       { key: 'hide_the_past', defaultValue: ({ rawConfig }) => rawConfig.hide_the_past || false, normalize: ({ rawConfig }) => rawConfig.hide_the_past || false },
@@ -4775,6 +4776,102 @@ class SkylightCalendarCard extends HTMLElement {
         overflow: hidden;
       }
 
+      .calendar-grid.month-multiday-bars .month-header-row,
+      .calendar-grid.month-multiday-bars .month-week-row {
+        display: grid;
+        grid-column: 1 / -1;
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+      }
+
+      .calendar-grid.month-multiday-bars.month-week-numbers .month-header-row,
+      .calendar-grid.month-multiday-bars.month-week-numbers .month-week-row {
+        grid-template-columns: 28px repeat(7, minmax(0, 1fr));
+      }
+
+      .calendar-grid.month-multiday-bars .month-header-row {
+        border-bottom: 1px solid #e5e7eb;
+      }
+
+      .calendar-grid.month-multiday-bars .month-week-row {
+        position: relative;
+        min-height: 100px;
+        border-bottom: 1px solid #e5e7eb;
+      }
+
+      .calendar-grid.month-multiday-bars .month-week-row:last-child {
+        border-bottom: none;
+      }
+
+      .calendar-grid.month-multiday-bars .day-header,
+      .calendar-grid.month-multiday-bars .day-cell,
+      .calendar-grid.month-multiday-bars .month-week-number-cell,
+      .calendar-grid.month-multiday-bars .month-week-number-header {
+        border-right: 1px solid #e5e7eb;
+      }
+
+      .calendar-grid.month-multiday-bars .day-header:last-child,
+      .calendar-grid.month-multiday-bars .day-cell:last-child {
+        border-right: none;
+      }
+
+      .month-multiday-layer {
+        position: absolute;
+        left: var(--month-bars-left, 0);
+        right: 0;
+        top: 54px;
+        height: calc(var(--month-bar-lanes, 0) * 22px);
+        pointer-events: none;
+        z-index: 2;
+      }
+
+      .month-multiday-event {
+        position: absolute;
+        top: calc(var(--month-bar-lane, 0) * 22px);
+        left: calc(((var(--month-bar-start, 1) - 1) * 100%) / 7 + 4px);
+        width: calc((var(--month-bar-span, 1) * 100%) / 7 - 8px);
+        height: 18px;
+        padding: 3px 6px 3px calc(6px + var(--combine-left-offset, 0px));
+        border-radius: 5px;
+        color: var(--event-bubble-text-color, white);
+        font-size: var(--event-bubble-font-size, 11px);
+        line-height: 1;
+        font-weight: 600;
+        box-sizing: border-box;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        cursor: pointer;
+        pointer-events: auto;
+        transition: transform 0.2s, box-shadow 0.2s;
+      }
+
+      .month-multiday-event.continues-prev {
+        border-top-left-radius: 0;
+        border-bottom-left-radius: 0;
+        left: calc(((var(--month-bar-start, 1) - 1) * 100%) / 7);
+        width: calc((var(--month-bar-span, 1) * 100%) / 7 - 4px);
+      }
+
+      .month-multiday-event.continues-next {
+        border-top-right-radius: 0;
+        border-bottom-right-radius: 0;
+        width: calc((var(--month-bar-span, 1) * 100%) / 7 - 4px);
+      }
+
+      .month-multiday-event.continues-prev.continues-next {
+        width: calc((var(--month-bar-span, 1) * 100%) / 7);
+      }
+
+      .month-multiday-event:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+      }
+
+      .month-multiday-spacer {
+        height: calc(var(--month-bar-lanes, 0) * 22px);
+        pointer-events: none;
+      }
+
       .day-header {
         background: #f9fafb;
         padding: 12px 8px;
@@ -7334,7 +7431,8 @@ class SkylightCalendarCard extends HTMLElement {
       const monthClass = [
         'calendar-grid',
         isCompactMonth ? 'compact-month' : '',
-        showMonthWeekNumbers ? 'month-week-numbers' : ''
+        showMonthWeekNumbers ? 'month-week-numbers' : '',
+        this.shouldRenderMonthMultidayBars() ? 'month-multiday-bars' : ''
       ].filter(Boolean).join(' ');
 
       return `
@@ -7364,10 +7462,15 @@ class SkylightCalendarCard extends HTMLElement {
     `).join('');
 
     if (!shouldShowWeekNumbers) {
-      return dayHeaders;
+      return this.shouldRenderMonthMultidayBars()
+        ? `<div class="month-header-row">${dayHeaders}</div>`
+        : dayHeaders;
     }
 
-    return `<div class="month-week-number-header"></div>${dayHeaders}`;
+    const headers = `<div class="month-week-number-header"></div>${dayHeaders}`;
+    return this.shouldRenderMonthMultidayBars()
+      ? `<div class="month-header-row">${headers}</div>`
+      : headers;
   }
 
   renderWeekCompact() {
@@ -8436,7 +8539,196 @@ class SkylightCalendarCard extends HTMLElement {
     return Math.ceil(lineHeightPx + verticalPaddingPx + marginBottomPx);
   }
 
+  shouldRenderMonthMultidayBars() {
+    return this._viewMode === 'month' && !!this._config?.month_multiday_event_bars;
+  }
+
+  getMonthDateEntries() {
+    const year = this._currentDate.getFullYear();
+    const month = this._currentDate.getMonth();
+    const firstDay = new Date(year, month, 1).getDay();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const daysInPrevMonth = new Date(year, month, 0).getDate();
+    const entries = [];
+    const startDay = (firstDay - this._config.firstDayOfWeek + 7) % 7;
+
+    for (let i = startDay - 1; i >= 0; i--) {
+      const day = daysInPrevMonth - i;
+      entries.push({ dayNum: day, date: new Date(year, month - 1, day), isOtherMonth: true });
+    }
+
+    for (let day = 1; day <= daysInMonth; day++) {
+      entries.push({ dayNum: day, date: new Date(year, month, day), isOtherMonth: false });
+    }
+
+    const remainingCells = entries.length % 7 === 0 ? 0 : 7 - (entries.length % 7);
+    for (let day = 1; day <= remainingCells; day++) {
+      entries.push({ dayNum: day, date: new Date(year, month + 1, day), isOtherMonth: true });
+    }
+
+    return entries;
+  }
+
+  getRollingMonthDateEntries() {
+    const anchorDate = new Date(this._currentDate);
+    anchorDate.setHours(0, 0, 0, 0);
+    const currentDay = anchorDate.getDay();
+    const diff = (currentDay - this._config.firstDayOfWeek + 7) % 7;
+    const weekStart = new Date(anchorDate);
+    weekStart.setDate(anchorDate.getDate() - diff);
+    const totalWeeks = this._config.rolling_weeks + 1;
+    const totalDays = totalWeeks * 7;
+    const currentMonthStart = new Date(this._currentDate.getFullYear(), this._currentDate.getMonth(), 1);
+
+    return Array.from({ length: totalDays }, (_, index) => {
+      const date = new Date(weekStart);
+      date.setDate(weekStart.getDate() + index);
+      return {
+        dayNum: date.getDate(),
+        date,
+        isOtherMonth: date < currentMonthStart
+      };
+    });
+  }
+
+  chunkMonthDateEntriesIntoWeeks(entries) {
+    const weeks = [];
+    for (let index = 0; index < entries.length; index += 7) {
+      weeks.push(entries.slice(index, index + 7));
+    }
+    return weeks;
+  }
+
+  getMonthMultidayEventKey(event) {
+    return this.getScheduleAllDayEventKey(event);
+  }
+
+  shouldRenderMonthMultidayBarForEvent(event) {
+    if (!this.shouldRenderMonthMultidayBars() || !event || this.isEventHiddenByStyle(event)) return false;
+    const { eventStart, eventEnd, isAllDay } = this.getEventDateTimeInfo(event);
+    if (!isAllDay) return false;
+
+    const exclusiveEnd = new Date(eventEnd);
+    exclusiveEnd.setDate(exclusiveEnd.getDate() - 1);
+    return this.getLocalDateKey(eventStart) < this.getLocalDateKey(exclusiveEnd);
+  }
+
+  buildMonthMultidayLayout(weekEntries) {
+    const spansByWeek = [];
+    const excludedEventKeys = new Set();
+    let maxLanes = 0;
+
+    weekEntries.forEach((entries, weekIndex) => {
+      const spansByKey = new Map();
+      entries.forEach((entry, dayIndex) => {
+        const events = this.getEventsForDay(entry.date);
+        events.forEach(event => {
+          if (!this.shouldRenderMonthMultidayBarForEvent(event)) return;
+          const daySegment = this.getEventDaySegment(event, entry.date);
+          if (!daySegment) return;
+
+          const key = this.getMonthMultidayEventKey(event);
+          excludedEventKeys.add(key);
+          const existing = spansByKey.get(key);
+          if (existing) {
+            existing.endIndex = dayIndex;
+            existing.endsOnDayAtEndIndex = daySegment.endsOnDay;
+            return;
+          }
+
+          spansByKey.set(key, {
+            event,
+            startIndex: dayIndex,
+            endIndex: dayIndex,
+            startsOnDayAtStartIndex: daySegment.startsOnDay,
+            endsOnDayAtEndIndex: daySegment.endsOnDay
+          });
+        });
+      });
+
+      const spans = [...spansByKey.values()].sort((a, b) => {
+        if (a.startIndex !== b.startIndex) return a.startIndex - b.startIndex;
+        const aDuration = a.endIndex - a.startIndex;
+        const bDuration = b.endIndex - b.startIndex;
+        if (aDuration !== bDuration) return bDuration - aDuration;
+        return (a.event.summary || '').localeCompare(b.event.summary || '');
+      });
+
+      const laneEndIndexes = [];
+      spans.forEach(span => {
+        let laneIndex = laneEndIndexes.findIndex(endIndex => endIndex < span.startIndex);
+        if (laneIndex === -1) {
+          laneIndex = laneEndIndexes.length;
+          laneEndIndexes.push(span.endIndex);
+        } else {
+          laneEndIndexes[laneIndex] = span.endIndex;
+        }
+        span.laneIndex = laneIndex;
+      });
+
+      maxLanes = Math.max(maxLanes, laneEndIndexes.length);
+      spansByWeek[weekIndex] = { spans, laneCount: laneEndIndexes.length };
+    });
+
+    return { spansByWeek, excludedEventKeys, maxLanes };
+  }
+
+  renderMonthRowsWithMultidayBars(entries) {
+    const weekEntries = this.chunkMonthDateEntriesIntoWeeks(entries);
+    const layout = this.buildMonthMultidayLayout(weekEntries);
+    const shouldShowWeekNumbers = this.shouldShowMonthWeekNumbers();
+
+    return weekEntries.map((week, weekIndex) => {
+      const weekLayout = layout.spansByWeek[weekIndex] || { spans: [], laneCount: 0 };
+      const laneCount = weekLayout.laneCount || 0;
+      const weekNumber = shouldShowWeekNumbers ? this.renderMonthWeekNumberCell(week[0].date) : '';
+      const barLayer = laneCount > 0
+        ? `<div class="month-multiday-layer" style="--month-bar-lanes: ${laneCount}; --month-bars-left: ${shouldShowWeekNumbers ? '28px' : '0px'};">
+            ${weekLayout.spans.map(span => this.renderMonthMultidayBar(span)).join('')}
+          </div>`
+        : '';
+
+      return `
+        <div class="month-week-row" style="--month-bar-lanes: ${laneCount};">
+          ${weekNumber}
+          ${week.map(entry => this.renderDay(entry.dayNum, entry.date, entry.isOtherMonth, {
+            excludedEventKeys: layout.excludedEventKeys,
+            monthMultidayLaneCount: laneCount
+          })).join('')}
+          ${barLayer}
+        </div>
+      `;
+    }).join('');
+  }
+
+  renderMonthMultidayBar(span) {
+    const eventStyle = this.getEventStyle(span.event, { withBorderAccent: false });
+    const continuesPrev = !span.startsOnDayAtStartIndex || span.startIndex > 0;
+    const continuesNext = !span.endsOnDayAtEndIndex || span.endIndex < 6;
+    const classes = [
+      'month-multiday-event',
+      continuesPrev ? 'continues-prev' : '',
+      continuesNext ? 'continues-next' : ''
+    ].filter(Boolean).join(' ');
+
+    return `
+      <div class="${classes}"
+           style="${eventStyle} --month-bar-start: ${span.startIndex + 1}; --month-bar-span: ${span.endIndex - span.startIndex + 1}; --month-bar-lane: ${span.laneIndex}; --event-bubble-font-size: ${this.getEventBubbleFontSize(span.event)}; --event-bubble-text-color: ${this.getEventBubbleFontColor(span.event)};"
+           data-event='${JSON.stringify(span.event).replace(/'/g, "&#39;")}'>
+        ${this.renderEventTitleWithPrefix(span.event, span.event.summary || this.t('untitledEvent'))}
+        ${this.renderEventStyleCornerIcon(span.event)}
+      </div>
+    `;
+  }
+
   renderDays() {
+    if (this.shouldRenderMonthMultidayBars()) {
+      const entries = this._config.rolling_weeks !== null && this._viewMode === 'month'
+        ? this.getRollingMonthDateEntries()
+        : this.getMonthDateEntries();
+      return this.renderMonthRowsWithMultidayBars(entries);
+    }
+
     const year = this._currentDate.getFullYear();
     const month = this._currentDate.getMonth();
 
@@ -8647,11 +8939,14 @@ class SkylightCalendarCard extends HTMLElement {
     return `<div class="day-badges">${badgesHtml}</div>`;
   }
 
-  renderDay(dayNum, date, isOtherMonth) {
+  renderDay(dayNum, date, isOtherMonth, options = {}) {
     const today = new Date();
     const isToday = date.toDateString() === today.toDateString();
     const dayEventsForMatching = this.getEventsForDay(date, { includeHiddenStyledEvents: true });
     let dayEvents = dayEventsForMatching.filter((event) => !this.isEventHiddenByStyle(event));
+    if (options.excludedEventKeys) {
+      dayEvents = dayEvents.filter(event => !options.excludedEventKeys.has(this.getMonthMultidayEventKey(event)));
+    }
     dayEvents = this.sortEventsForDate(dayEvents, date);
 
     const maxVisible = this.getMaxVisibleEventsForMonthDay();
@@ -8673,6 +8968,7 @@ class SkylightCalendarCard extends HTMLElement {
           ${this.renderDayBadges(date, dayEventsForMatching)}
           ${this.renderDayForecast(date, 'month')}
         </div>
+        ${options.monthMultidayLaneCount > 0 ? `<div class="month-multiday-spacer" style="--month-bar-lanes: ${options.monthMultidayLaneCount};"></div>` : ''}
         ${dayEvents.slice(0, visibleEvents).map(event => this.renderMonthDayEvent(event, date)).join('')}
         ${hiddenEventCount > 0 ? `<div class="more-events" data-click-target="more-events">${this.t('moreEvents', { count: hiddenEventCount })}</div>` : ''}
       </div>
@@ -9423,7 +9719,7 @@ class SkylightCalendarCard extends HTMLElement {
     this.attachSwipeControls();
 
     // Event click handlers for all view modes
-    this._root.querySelectorAll('.event, .week-compact-event, .week-standard-event, .all-day-event, .agenda-event').forEach(eventEl => {
+    this._root.querySelectorAll('.event, .week-compact-event, .week-standard-event, .all-day-event, .month-multiday-event, .agenda-event').forEach(eventEl => {
       eventEl.addEventListener('click', (e) => {
         e.stopPropagation();
         const eventData = JSON.parse(eventEl.getAttribute('data-event'));
@@ -9719,7 +10015,7 @@ class SkylightCalendarCard extends HTMLElement {
       this._swipeStartY = touch.clientY;
       this._swipeTracking = true;
       const eventTarget = event.target instanceof Element ? event.target : null;
-      this._swipeStartedOnInteractive = !!eventTarget?.closest('button, select, input, textarea, .event, .week-compact-event, .week-standard-event, .all-day-event');
+      this._swipeStartedOnInteractive = !!eventTarget?.closest('button, select, input, textarea, .event, .week-compact-event, .week-standard-event, .all-day-event, .month-multiday-event');
     }, { passive: true });
 
     container.addEventListener('touchend', (event) => {
@@ -12447,6 +12743,7 @@ class SkylightCalendarCard extends HTMLElement {
       disable_swipe_controls: false,
       show_all_events_month: false,
       show_all_details_month: false,
+      month_multiday_event_bars: false,
       hide_empty_days: false,
       agenda_compact_events: false,
       shorten_event_times: false,
@@ -13423,6 +13720,7 @@ class SkylightCalendarCardEditor extends HTMLElement {
         <label><input type="checkbox" data-field="compact_height" ${this._config.compact_height ? 'checked' : ''}> Compact height</label>
         <label><input type="checkbox" data-field="compact_width" ${this._config.compact_width ? 'checked' : ''}> Schedule view: compact width columns</label>
         <label><input type="checkbox" data-field="show_week_numbers_month" ${this._config.show_week_numbers_month ? 'checked' : ''}> Month view: show ISO week numbers</label>
+        <label><input type="checkbox" data-field="month_multiday_event_bars" ${this._config.month_multiday_event_bars ? 'checked' : ''}> Month view: show all-day multi-day bars</label>
         <label><input type="checkbox" data-field="show_all_events_month" ${this._config.show_all_events_month ? 'checked' : ''}> Month view: show all events (override compact height)</label>
         <label><input type="checkbox" data-field="show_all_details_month" ${this._config.show_all_details_month ? 'checked' : ''}> Month view: show all details (week-compact style + override compact height)</label>
         <label><input type="checkbox" data-field="compact_header" ${this._config.compact_header ? 'checked' : ''}> Compact header</label>

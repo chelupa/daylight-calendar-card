@@ -86,6 +86,7 @@ const CONFIG_COVERAGE_INVENTORY = {
   rolling_days_agenda: 'agenda rolling days are configurable and include current day + N days',
   rolling_weeks: 'rolling_weeks month mode renders configured rolling rows from first day of week',
   show_week_numbers_month: 'show_week_numbers_month adds month-only week number headers and cells',
+  month_multiday_event_bars: 'month_multiday_event_bars renders all-day multi-day bars in month and rolling weeks',
   show_all_events_month: 'month all-events options affect visible event limits',
   show_all_details_month: 'hide_times_for_calendars applies across agenda, week-standard, week-compact, and month renderers',
   hide_the_past: 'legacy hide_the_past true maps to hiding ended events',
@@ -243,7 +244,7 @@ test('getStubConfig and normalized defaults include key configuration defaults',
   const stub = Card.getStubConfig();
   const requiredStubKeys = [
     'default_view', 'first_day_of_week', 'week_days', 'week_start_hour', 'week_end_hour',
-    'lock_schedule_hours', 'disable_swipe_controls', 'show_all_events_month', 'show_all_details_month',
+    'lock_schedule_hours', 'disable_swipe_controls', 'show_all_events_month', 'show_all_details_month', 'month_multiday_event_bars',
     'hide_empty_days', 'agenda_compact_events', 'shorten_event_times', 'display_full_weekday_names', 'compact_width',
     'show_current_time_bar', 'show_event_location', 'use_short_location',
     'event_calendar_friendly_name', 'event_title_prefix', 'past_event_mode', 'event_color_mode',
@@ -711,6 +712,65 @@ test('rolling_weeks month mode renders configured rolling rows from first day of
   assert.equal((daysHtml.match(/class="day-cell/g) || []).length, 14);
   assert.ok(daysHtml.includes(`data-date="${localDateDataAttribute('2026-05-11')}"`));
   assert.ok(daysHtml.includes(`data-date="${localDateDataAttribute('2026-05-24')}"`));
+});
+
+test('month_multiday_event_bars renders opt-in all-day multi-day bars without rendering duplicate day chips', () => {
+  const card = makeCard({
+    entities: ['calendar.family'],
+    default_view: 'month',
+    first_day_of_week: 0,
+    month_multiday_event_bars: true
+  });
+  card._currentDate = new Date('2026-05-13T12:00:00Z');
+  card._events = [
+    {
+      entityId: 'calendar.family',
+      uid: 'trip',
+      summary: 'Camping trip',
+      start: { date: '2026-05-12' },
+      end: { date: '2026-05-15' }
+    },
+    {
+      entityId: 'calendar.family',
+      uid: 'late',
+      summary: 'Late deployment',
+      start: { dateTime: '2026-05-12T23:00:00Z' },
+      end: { dateTime: '2026-05-13T01:00:00Z' }
+    }
+  ];
+
+  const html = card.renderCalendarView();
+  assert.match(html, /calendar-grid month-multiday-bars/);
+  assert.equal((html.match(/month-multiday-event/g) || []).length, 1);
+  assert.match(html, /--month-bar-start: 3; --month-bar-span: 3;/);
+  assert.match(html, /Camping trip/);
+  assert.match(html, /Late deployment/);
+});
+
+test('month_multiday_event_bars also applies in rolling weeks month mode', () => {
+  const card = makeCard({
+    entities: ['calendar.family'],
+    default_view: 'month',
+    first_day_of_week: 1,
+    rolling_weeks: 1,
+    month_multiday_event_bars: true
+  });
+  card._currentDate = new Date('2026-05-13T12:00:00Z');
+  card._events = [
+    {
+      entityId: 'calendar.family',
+      uid: 'conference',
+      summary: 'Conference',
+      start: { date: '2026-05-14' },
+      end: { date: '2026-05-19' }
+    }
+  ];
+
+  const html = card.renderDays();
+  assert.equal((html.match(/class="month-week-row/g) || []).length, 2);
+  assert.equal((html.match(/month-multiday-event/g) || []).length, 2);
+  assert.match(html, /continues-next/);
+  assert.match(html, /continues-prev/);
 });
 
 test('show_week_numbers_month adds month-only week number headers and cells', () => {

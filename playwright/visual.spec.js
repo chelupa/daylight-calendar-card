@@ -97,6 +97,17 @@ const defaultColors = { 'calendar.family': '#ff5f66', 'calendar.work': '#14c8bd'
 const cases = [
   { name: 'month-basic-light', config: { default_view: 'month', color_scheme: 'light' }, darkMode: false, events: baseEvents, viewLabel: 'Month' },
   { name: 'month-basic-dark', config: { default_view: 'month', color_scheme: 'dark' }, darkMode: true, events: baseEvents, viewLabel: 'Month' },
+  {
+    name: 'month-multiday-bars-light',
+    config: { default_view: 'month', color_scheme: 'light', month_multiday_event_bars: true },
+    darkMode: false,
+    events: baseEvents,
+    viewLabel: 'Month',
+    assert: async (card) => {
+      await expect(card.locator('.month-multiday-event').filter({ hasText: 'Conference' })).toHaveCount(1);
+      await expect(card.locator('.event').filter({ hasText: 'Night Shift' })).toHaveCount(2);
+    }
+  },
   { name: 'week-basic-light', config: { default_view: 'week', color_scheme: 'light' }, darkMode: false, events: baseEvents, viewLabel: 'Week' },
   { name: 'week-basic-dark', config: { default_view: 'week', color_scheme: 'dark' }, darkMode: true, events: baseEvents, viewLabel: 'Week' },
   { name: 'week-compact-basic-light', config: { default_view: 'week-compact', color_scheme: 'light' }, darkMode: false, events: baseEvents, viewLabel: 'Week' },

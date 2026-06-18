@@ -37,6 +37,12 @@ Users can still switch to other views using the view selector buttons in the car
   Adds an ISO week-number column on the left edge of the grid (e.g., **W 23**). Handy for work or project planning where teams reference week numbers.
 </ParamField>
 
+<ParamField path="month_multiday_event_bars" default="false" type="boolean">
+  Used by **Month** only.
+
+  When `true`, all-day events that span multiple days render as continuous bars across the affected day cells. This also applies when `rolling_weeks` is enabled. Timed events continue to use normal event chips, even if they cross midnight.
+</ParamField>
+
 <ParamField path="rolling_weeks" default="null" type="number">
   Used by **Month** only.
 
