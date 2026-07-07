@@ -4828,7 +4828,7 @@ class SkylightCalendarCard extends HTMLElement {
         position: absolute;
         top: calc(var(--month-bar-lane, 0) * 22px);
         left: calc(((var(--month-bar-start, 1) - 1) * 100%) / 7 + 4px);
-        width: calc((var(--month-bar-span, 1) * 100%) / 7 - 8px);
+        width: calc((var(--month-bar-span, 1) * 100%) / 7 - 12px);
         height: 18px;
         padding: 3px 6px 3px calc(6px + var(--combine-left-offset, 0px));
         border-radius: 5px;
@@ -4849,7 +4849,7 @@ class SkylightCalendarCard extends HTMLElement {
         border-top-left-radius: 0;
         border-bottom-left-radius: 0;
         left: calc(((var(--month-bar-start, 1) - 1) * 100%) / 7);
-        width: calc((var(--month-bar-span, 1) * 100%) / 7 - 4px);
+        width: calc((var(--month-bar-span, 1) * 100%) / 7 - 8px);
       }
 
       .month-multiday-event.continues-next {
