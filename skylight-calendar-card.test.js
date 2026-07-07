@@ -743,6 +743,8 @@ test('month_multiday_event_bars renders opt-in all-day multi-day bars without re
   assert.match(html, /calendar-grid month-multiday-bars/);
   assert.equal((html.match(/month-multiday-event/g) || []).length, 1);
   assert.match(html, /--month-bar-start: 3; --month-bar-span: 3;/);
+  assert.doesNotMatch(html, /month-multiday-event[^"]*continues-next/);
+  assert.doesNotMatch(html, /month-multiday-event[^"]*continues-prev/);
   assert.match(html, /Camping trip/);
   assert.match(html, /Late deployment/);
 });
