@@ -8703,8 +8703,8 @@ class SkylightCalendarCard extends HTMLElement {
 
   renderMonthMultidayBar(span) {
     const eventStyle = this.getEventStyle(span.event, { withBorderAccent: false });
-    const continuesPrev = !span.startsOnDayAtStartIndex;
-    const continuesNext = !span.endsOnDayAtEndIndex;
+    const continuesPrev = !span.startsOnDayAtStartIndex || span.startIndex > 0;
+    const continuesNext = !span.endsOnDayAtEndIndex || span.endIndex < 6;
     const classes = [
       'month-multiday-event',
       continuesPrev ? 'continues-prev' : '',
